@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://journey-capstone/contracts/report.schema.json",
+  "title": "경로 위험 리포트 (schema_version 1)",
+  "description": "엔진 report()의 출력이자 서버가 앱에 보내는 리포트. 필드 추가는 하위 호환(앱은 모르는 필드를 무시), 삭제·이름·의미 변경은 schema_version을 올린다(분담계획서 4.6).",
+  "type": "object",
+  "required": ["schema_version", "engine_version", "generated_at", "summary", "route", "sections", "notices"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "engine_version": {"type": "string", "minLength": 1},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "summary": {
+      "type": "object",
+      "required": ["distance_km", "n_links", "road_mix", "headline"],
+      "properties": {
+        "distance_km": {"type": "number", "minimum": 0},
+        "duration_min": {"type": ["number", "null"], "minimum": 0},
+        "n_links": {"type": "integer", "minimum": 0},
+        "road_mix": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "km"],
+            "properties": {"name": {"type": "string"}, "km": {"type": "number", "minimum": 0}}
+          }
+        },
+        "headline": {"type": "string"}
+      }
+    },
+    "route": {"$ref": "#/$defs/lineString"},
+    "sections": {"type": "array", "items": {"$ref": "#/$defs/section"}},
+    "notices": {"type": "array", "items": {"type": "string"}}
+  },
+  "$defs": {
+    "position": {
+      "description": "GeoJSON 순서 [경도, 위도], WGS84",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        {"type": "number", "minimum": -180, "maximum": 180},
+        {"type": "number", "minimum": -90, "maximum": 90}
+      ]
+    },
+    "lineString": {
+      "type": "object",
+      "required": ["type", "coordinates"],
+      "properties": {
+        "type": {"const": "LineString"},
+        "coordinates": {"type": "array", "items": {"$ref": "#/$defs/position"}}
+      }
+    },
+    "section": {
+      "type": "object",
+      "required": ["id", "rank", "title", "road", "length_m", "badges", "center", "geometry", "sentences"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "rank": {"type": "integer", "minimum": 1},
+        "title": {"type": "string"},
+        "road": {"type": "string"},
+        "length_m": {"type": "number", "minimum": 0},
+        "badges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["code", "label"],
+            "properties": {"code": {"type": "string"}, "label": {"type": "string"}}
+          }
+        },
+        "center": {"$ref": "#/$defs/position"},
+        "geometry": {"$ref": "#/$defs/lineString"},
+        "sentences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kind", "text"],
+            "properties": {
+              "kind": {"type": "string", "description": "risk·type·severity·condition·ice·reason·info. 앱은 아이콘 선택에만 쓰고, 모르는 값은 기본 아이콘"},
+              "text": {"type": "string", "minLength": 1}
+            }
+          }
+        }
+      }
+    }
+  }
+}

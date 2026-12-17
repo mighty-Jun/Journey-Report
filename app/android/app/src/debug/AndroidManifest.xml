@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 디버그 빌드에만 적용된다. 배포(release) 빌드에는 영향이 없다. -->
+    <!-- Flutter 도구가 기기와 통신하는 데 필요하다. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 에뮬레이터에서 http://10.0.2.2:8000 (암호화 안 된 HTTP) 개발 서버 접속 허용. 실제 폰은 HTTPS 터널을 쓴다. -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

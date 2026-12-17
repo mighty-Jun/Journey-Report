@@ -1,0 +1,63 @@
+# --- 비밀키 / 계정 정보 (절대 커밋 금지) ---
+*authkey*.txt
+utic_cctv_*.txt
+taasID.json
+taas_cookiejar.pkl
+secrets/
+
+# --- 대용량·재생성 가능 데이터 ---
+data/*
+!data/README*.md
+accident/
+its_data/
+resp_accidentinfo.json
+[[]2026-09-14[]]NODELINKDATA/
+dataset/
+
+# --- 학습 산출물 / 모델 가중치 ---
+runs/
+weights/
+*.pt
+*.joblib
+
+# --- 외부 사이트 수집물 / 저작권 자료 ---
+taas_*.html
+js_*.js
+*.pdf
+aihubshell
+
+# --- 파이썬 / 에디터 ---
+__pycache__/
+*.pyc
+.venv/
+.vscode/
+.ipynb_checkpoints/
+
+# --- Office 잠금 파일 ---
+~$*
+
+# --- 서버 ---
+.env
+server/.env
+tests/fixtures_private/
+run/logs/
+
+# --- Flutter 앱 (자동 생성 파일·PC별 설정) ---
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+*.iml
+.idea/
+**/android/local.properties
+**/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+
+# --- 비밀값이 저장소 루트에 놓였을 때의 안전망 (원래 자리는 secrets/) ---
+*firebase-adminsdk*.json
+firebase-service-account*.json
+local_db*.env
+google-services.json
+
+# --- 내려받은 실행 파일 (cloudflared 등) ---
+run/bin/

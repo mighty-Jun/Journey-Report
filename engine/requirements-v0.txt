@@ -1,0 +1,14 @@
+# 엔진 v0: 모델 담당 PC와 똑같이 고정한다(분담계획서 5절). 다르면 joblib·pkl이 안 열리거나 결과가 달라질 수 있다.
+# Python 3.14
+# numpy: 모델 담당 PC는 2.2.6이지만 PyPI에 2.2.6의 Python 3.14용 배포 파일이 없어(12/2 pip download로 확인) 고정하지 않는다.
+# 각자 설치된 2.3 이상 버전으로 tests/tools/engine_regression.py를 돌려 모델 담당 PC 결과와 diff로 맞는지 확인한다.
+numpy>=2.3,<3
+pandas==2.3.3
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.5.3
+shapely==2.1.2
+pyogrio==0.13.0
+pyproj==3.8.0
+# pyogrio.read_dataframe가 GeoDataFrame을 만들기 때문에 필요(데모와 같은 방식). 모델 담당 PC 버전(12/2 확인)
+geopandas==1.1.4

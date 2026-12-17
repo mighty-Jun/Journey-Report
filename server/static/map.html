@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>경로 위험 지도</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  html, body, #map { height: 100%; margin: 0; }
+  body { font-family: -apple-system, "Malgun Gothic", "Noto Sans KR", sans-serif; }
+  .rank-icon { background: #d7301f; color: #fff; border: 2px solid #fff; border-radius: 50%;
+               width: 26px; height: 26px; line-height: 26px; text-align: center; font-weight: 700;
+               font-size: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+  .rank-icon.hidden-risk { background: #6a3d9a; }
+  .rank-icon.ped-risk { background: #e66101; }
+  .popup h3 { margin: 0 0 4px; font-size: 15px; }
+  .popup .road { color: #555; font-size: 12px; margin-bottom: 6px; }
+  .popup .badge { display: inline-block; background: #eee; border-radius: 10px; padding: 1px 8px; font-size: 11px; margin: 0 4px 6px 0; }
+  .popup ul { margin: 0; padding-left: 16px; font-size: 13px; }
+  #msg { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 1000; background: #fff;
+         padding: 6px 12px; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.3); font-size: 13px; display: none; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="msg"></div>
+<script>
+/*
+ * 사용법 (분담계획서 7.4)
+ *  - 앱(WebView): 페이지를 연 뒤 runJavaScript("renderReport(" + reportJson + ")")
+ *    구간을 누르면 JavaScriptChannel "JourneyBridge"로 {"type":"section","id":"s1"}을 보낸다(채널이 있을 때만).
+ *    앱에서 특정 구간으로 이동: focusSection("s1")
+ *  - PC 브라우저(발표): /v1/map?trip_id=<id>  (AUTH_MODE=dev 서버에서만 동작. 로그인 서버는 앱으로 띄운다)
+ *  - 지도 시험: /v1/map?demo=1  (contracts/report.example.json)
+ * 지도 타일은 지금 OpenStreetMap 공개 타일이다. TMAP 웹 지도로 바꾸면 키는 이 페이지에만 둔다.
+ */
+var map = L.map('map', { zoomControl: true }).setView([36.5, 127.8], 7);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+var layers = L.layerGroup().addTo(map);
+var sectionLayers = {};
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function toLatLngs(geom) {
+  return ((geom && geom.coordinates) || []).map(function (c) { return [c[1], c[0]]; });  // [경도,위도] → [위도,경도]
+}
+function message(text) {
+  var m = document.getElementById('msg');
+  m.textContent = text || ''; m.style.display = text ? 'block' : 'none';
+}
+function inApp() { return !!(window.JourneyBridge && window.JourneyBridge.postMessage); }
+function notifyApp(obj) {
+  if (inApp()) window.JourneyBridge.postMessage(JSON.stringify(obj));
+}
+function popupHtml(s) {
+  var badges = (s.badges || []).map(function (b) { return '<span class="badge">' + esc(b.label) + '</span>'; }).join('');
+  var sents = (s.sentences || []).map(function (x) { return '<li>' + esc(x.text) + '</li>'; }).join('');
+  return '<div class="popup"><h3>' + esc(s.rank) + '. ' + esc(s.title) + '</h3><div class="road">' + esc(s.road) +
+         (s.length_m ? ' · 약 ' + Math.round(s.length_m) + 'm' : '') + '</div>' + badges + '<ul>' + sents + '</ul></div>';
+}
+
+window.renderReport = function (report) {
+  if (typeof report === 'string') report = JSON.parse(report);
+  layers.clearLayers(); sectionLayers = {};
+  var bounds = L.latLngBounds([]);
+  var route = toLatLngs(report.route);
+  if (route.length) {
+    var line = L.polyline(route, { color: '#3b6fd4', weight: 5, opacity: 0.75 }).addTo(layers);
+    bounds.extend(line.getBounds());
+  }
+  var sections = report.sections || [];
+  sections.forEach(function (s) {
+    var hidden = (s.badges || []).some(function (b) { return b.code === 'not_designated'; });
+    var ped = (s.badges || []).some(function (b) { return b.code === 'pedestrian'; });   // 보행자 사고 주의 구간(엔진 v1.2)
+    var color = hidden ? '#6a3d9a' : ped ? '#e66101' : '#d7301f';
+    var g = toLatLngs(s.geometry);
+    var group = L.featureGroup().addTo(layers);
+    if (g.length) L.polyline(g, { color: color, weight: 9, opacity: 0.9 }).addTo(group);
+    if (s.center) {
+      L.marker([s.center[1], s.center[0]], {
+        icon: L.divIcon({ className: '', html: '<div class="rank-icon' + (hidden ? ' hidden-risk' : ped ? ' ped-risk' : '') + '">' + esc(s.rank) + '</div>',
+                          iconSize: [26, 26], iconAnchor: [13, 13] })
+      }).addTo(group);
+    }
+    // 앱(WebView)에서는 구간을 누르면 앱의 요약 시트가 뜨므로 정보 창을 붙이지 않는다(둘이 함께 떠 내용이 겹치던 것, 12/6).
+    // PC 브라우저(발표)에서는 정보 창이 유일한 설명이라 그대로 둔다.
+    if (!inApp()) group.bindPopup(popupHtml(s), { maxWidth: 280 });
+    group.on('click', function () { notifyApp({ type: 'section', id: s.id }); });
+    group.sectionLabel = esc(s.rank) + '. ' + esc(s.title);
+    sectionLayers[s.id] = group;
+    if (group.getBounds && group.getLayers().length) bounds.extend(group.getBounds());
+  });
+  if (bounds.isValid()) map.fitBounds(bounds, { padding: [24, 24] });
+  message(sections.length ? '' : '이번 경로에는 주의 구간이 없어요.');
+  notifyApp({ type: 'rendered', n_sections: sections.length });
+};
+
+window.focusSection = function (id) {
+  var g = sectionLayers[id];
+  if (!g) return;
+  map.fitBounds(g.getBounds(), { padding: [60, 60], maxZoom: 17 });
+  if (inApp()) {   // 앱: 어느 구간인지만 짧게 표시(설명은 앱 화면에 있다)
+    L.popup({ closeButton: false, autoPan: false }).setLatLng(g.getBounds().getCenter())
+      .setContent('<div class="popup"><h3>' + g.sectionLabel + '</h3></div>').openOn(map);
+  } else {
+    g.openPopup();
+  }
+};
+
+(function boot() {
+  var q = new URLSearchParams(location.search);
+  var url = q.get('demo') ? 'map/example.json' : (q.get('trip_id') ? 'trips/' + encodeURIComponent(q.get('trip_id')) : null);
+  if (!url) { notifyApp({ type: 'ready' }); return; }
+  fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) { renderReport(d.report || d); })
+    .catch(function (e) { message('리포트를 불러오지 못했어요 (' + e.message + ')'); });
+})();
+</script>
+</body>
+</html>

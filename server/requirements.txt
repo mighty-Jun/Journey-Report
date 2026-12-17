@@ -1,0 +1,12 @@
+# 서버 (ENGINE=fake로 개발할 때는 이것만 있으면 된다)
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+python-multipart>=0.0.9   # GPX 파일 업로드
+httpx>=0.27               # TMAP 호출, TestClient
+psutil>=5.9               # /v1/health 메모리 표시(없어도 동작, Windows에서 필요)
+firebase-admin>=6.5       # AUTH_MODE=firebase (B)
+psycopg[binary,pool]>=3.2 # STORAGE=postgres (B, server/storage_pg.py)
+# 시험
+pytest>=8
+jsonschema>=4.21
